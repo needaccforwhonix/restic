@@ -92,9 +92,12 @@ By default, restic does not restore files as sparse. Use ``restore --sparse`` to
 enable the creation of sparse files if supported by the filesystem. Then restic
 will restore long runs of zero bytes as holes in the corresponding files.
 Reading from a hole returns the original zero bytes, but it does not consume
-disk space. Note that the exact location of the holes can differ from those in
-the original file, as their location is determined while restoring and is not
-stored explicitly.
+disk space. Note that restic does not keep track of which files were originally
+sparse or at what locations sparse holes were. When restoring, restic will create
+a sparse hole (by seeking forward instead of writing data) for any range of zeros
+at the start of a blob. This range can span the entire blob. Because large files
+result in blobs much larger than file system blocks, restoring a large sparse file
+with many holes may make it significantly larger than the original sparse file.
 
 Restoring extended file attributes
 ----------------------------------
@@ -207,6 +210,12 @@ On Linux, the ``fuse`` kernel module needs to be loaded and the ``fusermount``
 command needs to be in the ``PATH``. On macOS, you need `FUSE-T
 <https://www.fuse-t.org/>`__ or `FUSE for macOS <https://osxfuse.github.io/>`__.
 On FreeBSD, you may need to install FUSE and load the kernel module (``kldload fuse``).
+
+.. note:: The mountpoint must not overlap the local repository directory.
+   Using the repository directory itself, a subdirectory of it, or a parent
+   of it as the mountpoint causes the FUSE server to read its own backend
+   files through the new mount and deadlock the kernel. ``restic mount``
+   detects this and refuses such mountpoints.
 
 Restic supports storage and preservation of hard links. However, since
 hard links exist in the scope of a filesystem by definition, restoring

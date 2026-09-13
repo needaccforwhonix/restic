@@ -22,7 +22,7 @@ import (
 func generateRandomFiles(t testing.TB, random *rand.Rand, tpe backend.FileType, c *Cache) map[string]struct{} {
 	ids := make(map[string]struct{})
 	for i := 0; i < random.Intn(15)+10; i++ {
-		buf := rtest.Random(random.Int(), 1<<19)
+		buf := rtest.Random(random.Int(), 1<<15)
 		id := restic.Hash(buf)
 		h := backend.Handle{Type: tpe, Name: id.String()}
 
@@ -92,10 +92,10 @@ func TestFiles(t *testing.T) {
 
 	c := TestNewCache(t)
 
-	var tests = []restic.FileType{
-		restic.SnapshotFile,
-		restic.PackFile,
-		restic.IndexFile,
+	var tests = []backend.FileType{
+		backend.SnapshotFile,
+		backend.PackFile,
+		backend.IndexFile,
 	}
 
 	for _, tpe := range tests {
@@ -149,7 +149,7 @@ func TestFileLoad(t *testing.T) {
 	id := restic.ID{}
 	copy(id[:], data)
 	h := backend.Handle{
-		Type: restic.PackFile,
+		Type: backend.PackFile,
 		Name: id.String(),
 	}
 	if err := c.save(h, bytes.NewReader(data)); err != nil {
@@ -239,11 +239,11 @@ func TestFileSaveConcurrent(t *testing.T) {
 	random.Read(id[:])
 
 	h := backend.Handle{
-		Type: restic.PackFile,
+		Type: backend.PackFile,
 		Name: id.String(),
 	}
 
-	for i := 0; i < nproc/2; i++ {
+	for range nproc / 2 {
 		g.Go(func() error { return c.save(h, bytes.NewReader(data)) })
 
 		// Can't use load because only the main goroutine may call t.Fatal.
@@ -284,7 +284,7 @@ func TestFileSaveAfterDamage(t *testing.T) {
 	data := rtest.Random(123456789, 42)
 	id := restic.Hash(data)
 	h := backend.Handle{
-		Type: restic.PackFile,
+		Type: backend.PackFile,
 		Name: id.String(),
 	}
 	if err := c.save(h, bytes.NewReader(data)); err == nil {

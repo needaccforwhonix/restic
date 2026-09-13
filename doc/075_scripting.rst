@@ -41,6 +41,8 @@ environment variables, which are listed below.
     RESTIC_PROGRESS_FPS                 Frames per second by which the progress bar is updated
     RESTIC_PACK_SIZE                    Target size for pack files
     RESTIC_READ_CONCURRENCY             Concurrency for file reads
+    RESTIC_IGNORE_CTIME                 Ignore ctime changes when comparing files (replaces --ignore-ctime)
+    RESTIC_IGNORE_INODE                 Ignore inode changes when comparing files (replaces --ignore-inode)
 
     RESTIC_FROM_REPOSITORY              Source repository for copy (replaces --from-repo)
     RESTIC_FROM_REPOSITORY_FILE         File containing source repository for copy (replaces --from-repository-file)
@@ -241,6 +243,13 @@ Several commands, in particular long running ones or those that generate a large
 use a format also known as JSON lines. It consists of a stream of new-line separated JSON
 messages. You can determine the nature of the message using the ``message_type`` field.
 
+Messages with type ``status`` are emitted at a regular interval while the command runs,
+by default about ten times per second, regardless of whether the output is a terminal
+or a pipe. Passing ``--quiet`` disables them. The ``RESTIC_PROGRESS_FPS`` environment
+variable overrides both: it sets the number of status updates per second and re-enables
+them even when ``--quiet`` is set. Values below 1 are allowed, for example ``0.0166``
+results in roughly one status message per minute, which is useful when capturing logs.
+
 backup
 ------
 
@@ -310,6 +319,15 @@ Verbose status provides details about the progress, including details about back
 +---------------------------+----------------------------------------------------------+---------+
 | ``total_files``           | Total number of files                                    | uint64  |
 +---------------------------+----------------------------------------------------------+---------+
+
+Excluded backup items are detailed in this format:
+
++---------------------------+----------------------------------------------------------+---------+
+| ``message_type``          | Always "excluded_item"                                   | string  |
++---------------------------+----------------------------------------------------------+---------+
+| ``item``                  | The item in question                                     | string  |
++---------------------------+----------------------------------------------------------+---------+
+
 
 Summary
 ^^^^^^^
@@ -534,8 +552,7 @@ forget
 The ``forget`` command prints a single JSON document containing an array of
 ForgetGroups. If specific snapshot IDs are specified, then no output is generated.
 
-The ``prune`` command does not yet support JSON such that ``forget --prune``
-results in a mix of JSON and text output.
+When using the ``--prune`` option, its output is appended in the JSON lines format.
 
 ForgetGroup
 ^^^^^^^^^^^
@@ -597,6 +614,100 @@ KeepReason object
 +--------------+--------------------------------------------------------+--------------------+
 | ``matches``  | Array containing descriptions of the matching criteria | []string           |
 +--------------+--------------------------------------------------------+--------------------+
+
+
+prune
+-----
+
+The ``prune`` command uses the JSON lines format, but only outputs a single message.
+
++------------------+----------------------------------------+--------------------------+
+| ``message_type`` | Always "summary"                       | string                   |
++------------------+----------------------------------------+--------------------------+
+| ``blobs``        | Statistics regarding data blobs        | `PruneBlobs object`_     |
++------------------+----------------------------------------+--------------------------+
+| ``bytes``        | Statistics regarding sizes in bytes    | `PruneSizes object`_     |
++------------------+----------------------------------------+--------------------------+
+| ``packfiles``    | Statistics regarding packfiles         | `PrunePackfiles object`_ |
++------------------+----------------------------------------+--------------------------+
+
+.. _PruneBlobs object:
+
+PruneBlobs object
+
++-----------------+----------------------------------------+------+
+| ``used``        | Number of used blobs                   | uint |
++-----------------+----------------------------------------+------+
+| ``duplicate``   | Number of duplicate blobs              | uint |
++-----------------+----------------------------------------+------+
+| ``unused``      | Number of unused blobs                 | uint |
++-----------------+----------------------------------------+------+
+| ``total``       | Total number of blobs                  | uint |
++-----------------+----------------------------------------+------+
+| ``repack``      | Number of blobs to be repacked         | uint |
++-----------------+----------------------------------------+------+
+| ``repack_remove`` | Number of blobs removed by repacking | uint |
++-----------------+----------------------------------------+------+
+| ``remove``    | Number of blobs removed by pack deletion | uint |
++-----------------+----------------------------------------+------+
+| ``remove_total`` | Total number of blobs to be removed   | uint |
++-----------------+----------------------------------------+------+
+| ``remaining``   | Number of blobs remaining              | uint |
++-----------------+----------------------------------------+------+
+
+.. _PruneSizes object:
+
+PruneSizes object
+
++--------------------+-------------------------------------+--------+
+| ``used``           | Size of used blobs                  | uint64 |
++--------------------+-------------------------------------+--------+
+| ``duplicate``      | Size of duplicate blobs             | uint64 |
++--------------------+-------------------------------------+--------+
+| ``unused``         | Size of unused blobs                | uint64 |
++--------------------+-------------------------------------+--------+
+| ``unreferenced``   | Size of unreferenced pack files     | uint64 |
++--------------------+-------------------------------------+--------+
+| ``uncompressed``   | Size of uncompressed pack files     | uint64 |
++--------------------+-------------------------------------+--------+
+| ``total``          | Total size of blobs                 | uint64 |
++--------------------+-------------------------------------+--------+
+| ``repack``         | Size of blobs to be repacked        | uint64 |
++--------------------+-------------------------------------+--------+
+| ``repack_remove``  | Size of blobs removed by repacking  | uint64 |
++--------------------+-------------------------------------+--------+
+| ``remove``      | Size of blobs removed by pack deletion | uint64 |
++--------------------+-------------------------------------+--------+
+| ``remove_total``   | Total size of blobs to be removed   | uint64 |
++--------------------+-------------------------------------+--------+
+| ``remaining``      | Size of blobs remaining             | uint64 |
++--------------------+-------------------------------------+--------+
+| ``remaining_unused`` | Size of remaining unused blobs    | uint64 |
++--------------------+-------------------------------------+--------+
+
+.. _PrunePackfiles object:
+
+PrunePackfiles object
+
++------------------+---------------------------------------+------+
+| ``used``         | Number of used pack files             | uint |
++------------------+---------------------------------------+------+
+| ``unused``       | Number of unused pack files           | uint |
++------------------+---------------------------------------+------+
+| ``partly_used``  | Number of partially used pack files   | uint |
++------------------+---------------------------------------+------+
+| ``unreferenced`` | Number of unreferenced pack files     | uint |
++------------------+---------------------------------------+------+
+| ``total``        | Total number of pack files            | uint |
++------------------+---------------------------------------+------+
+| ``keep``         | Number of pack files to keep          | uint |
++------------------+---------------------------------------+------+
+| ``repack``       | Number of pack files to repack        | uint |
++------------------+---------------------------------------+------+
+| ``remove``       | Number of pack files to remove        | uint |
++------------------+---------------------------------------+------+
+| ``remove_total`` | Total number of pack files to remove  | uint |
++------------------+---------------------------------------+------+
 
 
 init
